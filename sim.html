@@ -1410,8 +1410,10 @@ window.QISim = { Sim, DEFS, speedShards };
       const mv = items.filter((x) => x.kind === 'relocate' || x.kind === 'move');
       let err = null;
       if (c.mode !== 'expand' && mv.length > 1) {
-        err = sim.moveMany(mv.map((x) => ({ id: x.ent.id, x: (x.to || x.pos).x, y: (x.to || x.pos).y })));
-        if (!err) for (const it of items.filter((x) => !mv.includes(x))) { err = execStep(it); if (err) break; }
+        // по порядку пачки: переезды подряд — одной перестройкой, снос и стройка между ними — на своих местах
+        let grp = []; const go = () => { const g = grp; grp = []; return g.length ? sim.moveMany(g.map((x) => ({ id: x.ent.id, x: (x.to || x.pos).x, y: (x.to || x.pos).y }))) : null; };
+        for (const it of items) { if (mv.includes(it)) { grp.push(it); continue; } err = go() || execStep(it); if (err) break; }
+        if (!err) err = go();
       } else if (c.mode === 'expand') err = execStep(n, c.mode, c.tiles);
       else for (const it of items) { err = execStep(it); if (err) break; }
       const sig = JSON.stringify([n.kind, n.text]);
